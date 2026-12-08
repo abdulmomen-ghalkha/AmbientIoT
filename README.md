@@ -48,6 +48,7 @@ The **unoptimized node works end to end and runs from harvested energy**. The ba
 | **First PPK2 profile of the unoptimized node** (3.3 V, phone connected): average **11.82 mA** (repeat run: 11.76 mA), floor **9.5–9.6 mA**, radio bursts about 32 mA every ~4 ms, peaks up to 54 mA. Matches the guide (about 10 mA floor, BLE spikes). Photo of the PPK2 setup, screenshot, gzipped CSVs and analysis in [measurements/2026-11-24_unoptimized_baseline/](measurements/2026-11-24_unoptimized_baseline/README.md) | ✅ |
 | nRF Connect screenshot while powered through the PPK2, confirming the BLE connection during the profile ([screenshot](docs/nrf-connect/2026-11-24_unoptimized_ppk2-power.jpeg)) | ✅ |
 | **PPK2 report figures captured**: 10 s window ([png](measurements/2026-11-24_unoptimized_baseline/unoptimized_10s-window.png)) and 1 s window ([png](measurements/2026-11-24_unoptimized_baseline/unoptimized_1s-window.png)), both **11.76 mA** average, from one steady-state recording with the phone connected. Session `.ppk2` saved. Repeat run agrees with the first within 0.5 % | ✅ |
+| **Course code reviewed.** The course `IoT_test` (STM32, STOP2 + RTC every ~31 s) and `optimized_BLE_burst_beaconing` (XIAO burst beacon) together form a complete optimized node for our pins and SHT31. `IoT_test` is the same project that was deleted in `cfe9ed4`. Both are now in the repo **unchanged** as `AmbientIoT_STM32_optimized/` and `optimized_BLE_burst_beaconing/`, each with a README listing what the code does and its known issues (2 s busy wait every cycle, DC-DC enabled before the BLE stack starts, no SHT31 CRC check). Plan: measure them unchanged first, then fix one issue at a time and measure again (PB-50, PB-51) | ✅ |
 | **BAT_OK thresholds measured** with the bench supply on VBAT (200 mA limit) instead of the supercap: **turn-on between 2.96 V and 2.98 V** when rising (off at 2.96 V, on at 2.98 V); **turn-off between 2.80 V and 2.70 V** when falling (still on at 2.80 V, off at 2.70 V). The gap of about 0.2–0.28 V is the intended hysteresis. Matches the guide (~3.0 V on, ~2.8 V off) | ✅ |
 
 **23 Nov 2026**
@@ -73,7 +74,7 @@ The **unoptimized node works end to end and runs from harvested energy**. The ba
 |---|---|---|---|---|
 | D1 | **Final code, STM32 and BLE** | 🔵 Code works; not frozen or tagged yet | ⬜ Not started | Git tags `v1-unoptimized` and `v2-optimized`; folders in [section 5](#5-repository-layout) |
 | D2 | **Pictures of each hardware setup** | 🔵 Harvesting chain photographed without load ([photo](docs/photos/2026-11-23_pmu-setup-no-load.jpeg)). Full setup with the Nucleo as load ✅ ([24 Nov](docs/photos/2026-11-24_full-setup-buck-boost-load.jpeg)). USB breadboard ✅ ([24 Nov](docs/photos/2026-11-24_baseline-breadboard-usb.jpeg)). PPK2 profiling setup ✅ ([24 Nov](docs/photos/2026-11-24_ppk2-profiling-setup.jpeg)); it also covers the external 3.3 V supply setup. **All unoptimized setups photographed** | ⬜ | `docs/photos/`: (a) baseline breadboard on USB, (b) external 3.3 V with SB14/SB9 open, (c) supercap + buck-boost, (d) PMU + solar chain, (e) PPK2 profiling setup, (f) optimized setup (e.g. SHT LED removed) |
-| D3 | **Final power profiles (PPK2 screenshots)** | ✅ 10 s and 1 s windows captured 24 Nov: avg **11.76 mA**, floor 9.5 mA, max 53.4 mA ([analysis](measurements/2026-11-24_unoptimized_baseline/README.md)). Retake only if the code changes before tagging `v1-unoptimized` | ⬜ | `measurements/`: unoptimized 10 s and 1 s windows; optimized 10 s window, 1 s in STOP2, 1 s active sensing, 1 s BLE burst (guide section XII figure list). Keep the `.ppk`/`.csv` next to each screenshot |
+| D3 | **Final power profiles (PPK2 screenshots)** | ✅ Final run 8 Dec: avg **9.91 mA**, floor 7.75 mA, max 53.9 mA, bridges confirmed open ([analysis](measurements/2026-12-08_unoptimized_baseline/README.md)). The 24 Nov run (11.76 mA) is superseded | ⬜ | `measurements/`: unoptimized 10 s and 1 s windows; optimized 10 s window, 1 s in STOP2, 1 s active sensing, 1 s BLE burst (guide section XII figure list). Keep the `.ppk`/`.csv` next to each screenshot |
 | D4 | **Pictures of the data in nRF Connect** | 🔵 USB-power screenshot ✅ ([24 Nov](docs/nrf-connect/2026-11-24_unoptimized_usb-power.jpeg)). Buck-boost-power screenshots ✅ ([with LED](docs/nrf-connect/2026-11-24_unoptimized_buck-boost-power.png), [after LED removal, ADC=0](docs/nrf-connect/2026-11-24_unoptimized_buck-boost-power_adc0.jpeg)). PPK2-power screenshot ✅ ([24 Nov](docs/nrf-connect/2026-11-24_unoptimized_ppk2-power.jpeg)). Still needed: a retake from the tagged `v1-unoptimized` code | ⬜ | `docs/nrf-connect/`: connected UART notifications (unoptimized); scanner showing the beacon's manufacturer data (optimized) |
 
 "Final" means taken from the tagged code: every screenshot and profile note records the firmware commit it came from. The code currently in the repo is what ran on 23 Nov; any fix made before tagging `v1-unoptimized` needs a quick re-check on hardware.
@@ -102,7 +103,7 @@ The **unoptimized node works end to end and runs from harvested energy**. The ba
 | Optimized firmware (STOP2 sleep, burst beaconing) | Not started in the new project (see note below) |
 | Report (due 4 Jan 2027) | Not started |
 
-> **Note:** an earlier project (`IoT_test`) had STOP2 + RTC wake-up code (30 s cycle). It was deleted from the working tree in `cfe9ed4` but is still in git history (`git show cfe9ed4~1:IoT_test/IoT_test/Core/Src/main.c`). The new `AmbientIoT.ioc` has **no RTC configured**, so that code has to be re-created in the new project, not copied blindly. A course-provided code set is in `wetransfer_ambient-iot-source-code_2026-09-11_0745/`; it has **not been reviewed yet** and will be gone through in a later session.
+> **Note:** the course reference code (`wetransfer_ambient-iot-source-code_2026-09-11_0745/`) was reviewed on 24 Nov. Its optimized STM32 project and XIAO sketch are now in `AmbientIoT_STM32_optimized/` and `optimized_BLE_burst_beaconing/`, unchanged. Its unoptimized code is **not** used: our own unoptimized code is already measured, and the course version never switches the soil sensor off (writes `GPIOA` instead of `GPIOB`) and has the nRF Connect newline problem we fixed in the XIAO sketch.
 
 ### Known issues in the current code
 
@@ -123,7 +124,7 @@ Found by reading `main.c`, `sht3x.c` and the XIAO sketch. The code works end to 
 | K11 | Setting GPIOA to analog before sleep (once we add STOP2) also disables **SWD pins PA13/PA14**. Write a reflash recovery procedure first | future |
 | K12 | `AmbientIoT Debug.launch` contains an absolute path from one member's PC (`C:\Users\…\Desktop\…`). Make it portable or stop tracking it | `AmbientIoT_STM32/` |
 | K13 | `convert_temperature()` returns `uint32_t` for a signed value; works with GCC but is fragile. Make it `int32_t` | `sht3x.c:11` |
-| K14 | **Flashed STM32 source was lost; reconstructed.** The board sends `ADC=… Temp=… C Hum=… %`, but the committed `main.c` formatted `Moist=…`, and the edited source could not be found (not in git history or the course code). The team decided to change only the label (`Moist=` to `ADC=`) as the best reconstruction. **Risk:** other unknown differences may exist. To confirm: flash the rebuilt code, check the nRF Connect format and that the PPK2 average is still about 11.8 mA. Optional: read the board flash with STM32CubeProgrammer first and keep the `.bin` as a record | `main.c:118` |
+| K14 | ~~Flashed STM32 source lost~~ **Resolved 8 Dec**: the code flashed for the 8 Dec baseline is in git as `c9dbc3c` (label `Moist=`, 500 ms moisture settle, `HAL_Delay(500)` after reading and after sending, so a cycle of about 1.5 s). That commit had accidentally deleted `HAL_Init()`, without which the firmware stops in `Error_Handler()` during clock setup; the line is restored. The earlier `ADC=` build measured on 24 Nov is superseded | `main.c` |
 
 <a id="wiring"></a>
 
@@ -217,11 +218,11 @@ Each step has a goal and a **gate**: we only call it finished when the gate is m
 
 ### Next steps (in order)
 
-1. **Verify the reconstructed STM32 code (K14)**: flash it, confirm nRF Connect shows `ADC=…` and the PPK2 average is still about 11.8 mA, then tag `v1-unoptimized`.
+1. **Tag `v1-unoptimized`** on the commit with `c9dbc3c` + the restored `HAL_Init()`; it matches the 8 Dec baseline (9.91 mA, [measurements/2026-12-08_unoptimized_baseline/](measurements/2026-12-08_unoptimized_baseline/README.md)).
 2. **Agree the Scrum roles and hold Sprint Planning for Sprint 2** (section 4).
 3. **Confirm the SHT part**, stop silent failures (K1, K2, K3) and **set the loop to 5 s** (K8), so the baseline matches the guide.
 4. **Freeze and tag `v1-unoptimized`**, then capture the unoptimized evidence: baseline photo, nRF Connect screenshots, PPK2 10 s and 1 s windows at 3.3 V / 100 mA.
-5. **Start optimization**: binary beacon payload (PB-17), then STOP2 with RTC (PB-18).
+5. **Start optimization from the course code**: flash `AmbientIoT_STM32_optimized/` and `optimized_BLE_burst_beaconing/` unchanged, take a PPK2 run (at least 60 s, two full cycles) and an nRF Connect Scanner screenshot of **EcoNode**. Then apply the fixes one at a time and measure after each (PB-50, PB-51, PB-25).
 
 ---
 
@@ -276,25 +277,27 @@ Legend: Status ⬜ todo, 🔵 in progress, ✅ done, ➖ dropped.
 | PB-42 | **Photos**: baseline breadboard (USB) and PPK2 profiling setup. Both taken 24 Nov | 4 | S | D2 | ✅ |
 | PB-43 | **nRF Connect screenshots** of the unoptimized data (connected, UART notifications, plausible values). USB, buck-boost and PPK2-power screenshots taken 24 Nov; retake from `v1-unoptimized` | 4 | S | D4 | 🔵 |
 | PB-15 | PPK2 in series with the bench supply: **3.3 V, 100 mA limit**, Ampere Meter mode, PPK2 VIN to supply +, VOUT to the Nucleo **3V3** pin, common GND, SB14/SB9 open, USB unplugged | 4 | S | – | ✅ |
-| PB-44 | **PPK2 unoptimized profile**: 10 s and 1 s window screenshots, `.ppk2` session, gzipped CSVs and conditions note in `measurements/2026-11-24_unoptimized_baseline/`. Done 24 Nov (avg 11.76 mA, floor 9.5 mA). Retake only if the code changes before tagging | 4 | M | D3 | ✅ |
+| PB-44 | **PPK2 unoptimized profile**: redone 8 Dec with SB14/SB9 confirmed open and the committed firmware: 10 s and 1 s windows, `.ppk2` sessions, gzipped CSVs and conditions in [measurements/2026-12-08_unoptimized_baseline/](measurements/2026-12-08_unoptimized_baseline/README.md). Avg **9.91 mA**, floor 7.75 mA. The 24 Nov run (11.76 mA, older firmware) is kept for reference only | 4 | M | D3 | ✅ |
 
 ### STM32 optimization (Step 5)
 
 | ID | Item | Step | Size | Report | Status |
 |---|---|---|---|---|---|
-| PB-17 | Define the **binary beacon payload** (byte order, scaling, e.g. int16 temp ×100, uint16 RH ×100, uint16 moisture) and document it in `docs/`; shared contract between STM32 and XIAO | 5 | S | D1 | ⬜ |
-| PB-18 | Add RTC wake-up to the `.ioc` (LSE, 1 Hz wake-up clock, counter 30, EXTI interrupt enabled); implement STOP2 sleep with one interval constant | 5 | L | D1 | ⬜ |
+| PB-17 | **Payload contract**, taken from the course code: STM32 → XIAO sends `0xFF` wake byte, 10 ms pause, then `STX` + CSV `T,H,ADC` + `ETX`; XIAO → phone sends 8 bytes of manufacturer data `FF FF` + int16 T×100 + uint16 RH×100 + uint16 raw ADC, little-endian. Documented in [optimized_BLE_burst_beaconing/README.md](optimized_BLE_burst_beaconing/README.md) | 5 | S | D1 | ✅ |
+| PB-18 | RTC wake-up (LSE, 1 Hz wake-up clock, counter 30, interrupt enabled) and STOP2 sleep. **Course code imported** into `AmbientIoT_STM32_optimized/` (24 Nov); still to flash and check on hardware | 5 | L | D1 | 🔵 |
 | PB-19 | Remove active waits, keep only what sensors need (about 15 ms SHT, about 10 ms moisture settle); put all GPIO to analog before sleep, re-init after wake | 5 | M | D1 | ⬜ |
 | PB-20 | Write the SWD recovery procedure (K11) in `docs/` before enabling GPIO analog mode | 5 | S | – | ⬜ |
 | PB-21 | Verify STOP2 over many cycles: clocks restored, peripherals re-initialised, no hang | 5 | M | – | ⬜ |
 | PB-24 | Desolder the SHT breakout LED; check the XIAO LEDs | 5 | S | D2 | ⬜ |
+| PB-50 | **Fix the course STM32 code**, one change per commit, PPK2 run after each: (1) `HAL_Delay(2000)` at boot only, not every cycle; (2) use our CRC-checked `sht3x.c` and handle read errors; (3) de-initialise USART2 before sleep | 5 | M | D1, D3 | ⬜ |
 
 ### BLE optimization and optimized evidence (Step 6)
 
 | ID | Item | Step | Size | Report | Status |
 |---|---|---|---|---|---|
-| PB-22 | XIAO **burst beacon** sketch: `0xFF` wake byte interrupt, payload into Manufacturer Specific Data, advertise every 100 ms for 2 s, then stop radio and sleep | 6 | L | D1 | ⬜ |
-| PB-23 | XIAO hardware settings: TX power -4 dBm, DC-DC enabled, all LEDs off (K9) | 6 | S | D1 | ⬜ |
+| PB-22 | XIAO **burst beacon** sketch: `0xFF` wake byte interrupt, payload into Manufacturer Specific Data, advertise every 100 ms for 2 s, then stop radio and sleep. **Course sketch imported** into `optimized_BLE_burst_beaconing/` (24 Nov); still to flash and check | 6 | L | D1 | 🔵 |
+| PB-23 | XIAO hardware settings: TX power -4 dBm, DC-DC enabled, all LEDs off (K9). In the course sketch, but the DC-DC call likely has no effect (see PB-51) | 6 | S | D1 | 🔵 |
+| PB-51 | **Fix the course XIAO sketch**: move `sd_power_dcdc_mode_set()` after `Bluefruit.begin()`; compare PPK2 radio peaks before and after | 6 | S | D1, D3 | ⬜ |
 | PB-25 | Profile after each change (STOP2, then beaconing, then LED removal) so each gain is attributed; commit every run under `measurements/` | 5–6 | M | D3 | ⬜ |
 | PB-26 | Confirm the phone receives the beacon reliably (2 s window, several phones) | 6 | M | D4 | ⬜ |
 | PB-45 | **Tag `v2-optimized`** (STM32 project + XIAO sketch) | 6 | S | D1 | ⬜ |
@@ -385,12 +388,12 @@ Being ahead on the harvesting chain gives Sprint 5 as slack. If anything slips, 
 |---|---|
 | `AmbientIoT.pdf` | Course user guide (wiring, CubeMX, framing, SB14/SB9, PMU at 3.3 V, profiling, optimizations) |
 | `AmbientIoT_STM32/` | **STM32CubeIDE project** for the Nucleo L412KB, unoptimized version (`AmbientIoT.ioc`, `Core/Src/main.c`, `Core/Src/sht3x.c`) |
-| `AmbientIoT_STM32_optimized/` | _Not created yet._ Optimized STM32 project (RTC + STOP2), so both versions sit side by side for the report |
+| `AmbientIoT_STM32_optimized/` | **Optimized STM32 project** (RTC + STOP2), from the course `IoT_test`, unchanged so far. Import the `STM32CubeIDE/` subfolder; see its [README](AmbientIoT_STM32_optimized/README.md) |
 | `unoptimized_BLE_full_connection/` | XIAO nRF52840 sketch for the connected BLE UART baseline |
-| `optimized_BLE_burst_beaconing/` | _Not created yet._ Burst-beacon sketch (PB-22) |
+| `optimized_BLE_burst_beaconing/` | **Optimized XIAO sketch** (burst beacon), from the course, unchanged so far; see its [README](optimized_BLE_burst_beaconing/README.md) |
 | `docs/` | `wiring.svg` (signals), `power-wiring.svg` (harvesting chain), `power-and-solder-bridges.svg`; `photos/` (setup photos and sketches) and `nrf-connect/` (app screenshots), files named `YYYY-MM-DD_<what>` |
 | `measurements/` | PPK2 runs, one folder per run (`YYYY-MM-DD_<what>/`) with screenshots, gzipped CSV exports and a `README.md` note on conditions and results. Raw `.csv` files are git-ignored; commit the `.csv.gz` |
-| `wetransfer_ambient-iot-source-code_2026-09-11_0745/` | Course-provided reference code, **not reviewed yet**; to be gone through in a later session before it is used or committed |
+| `wetransfer_ambient-iot-source-code_2026-09-11_0745/` | Course-provided reference code, reviewed 24 Nov. Not committed: the parts we use are copied into the two optimized folders |
 
 ---
 
@@ -421,7 +424,7 @@ Being ahead on the harvesting chain gives Sprint 5 as slack. If anything slips, 
 | SB14/SB9 joints are delicate (already redone once) | Strain-relieve the wires; if the board misbehaves, check these joints first |
 | USB connected at the same time as an external supply | Unplug the USB cable and remove the SB14/SB9 jumpers before every external, harvesting or PPK2 run |
 | Losing SWD access after setting GPIOA to analog (K11) | Write the recovery procedure first (PB-20) |
-| STOP2 code from the old project does not fit the new `.ioc` | Re-create the RTC in CubeMX, port selectively (PB-18) |
+| Course optimized code has hidden problems | Import unchanged, measure, then change one thing at a time with a PPK2 run after each (PB-25, PB-50, PB-51) |
 | Desoldering the SHT LED damages the breakout | Let the most experienced solderer do it once, photograph the result |
 | Supercap over-voltage (above 4.1 V) damages the PMU | Always measure with a multimeter before connecting to VBAT |
 | Beacon not caught by the phone in the 2 s window | Test with several phones, tune interval and window (PB-26) |
