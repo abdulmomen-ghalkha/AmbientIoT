@@ -90,7 +90,7 @@ void Read_Sensors(void)
     HAL_GPIO_WritePin(GPIOB,
     		GPIO_PIN_1, GPIO_PIN_SET);
 
-    HAL_Delay(1000);
+    HAL_Delay(500);
 
     HAL_ADC_Start(&hadc1);
 
@@ -115,7 +115,7 @@ void Transmit_Data(void)
 
 
     sprintf(buffer,
-    		"ADC=%.2f Temp=%.2f C Hum=%lu %%\r\n",
+    		"Moist=%.2f Temp=%.2f C Hum=%lu %%\r\n",
 			moisture,
 			temperature / 100.0f,
 			humidity);
@@ -159,7 +159,6 @@ int main(void)
   /* MCU Configuration--------------------------------------------------------*/
 
   /* Reset of all peripherals, Initializes the Flash interface and the Systick. */
-  HAL_Init();
 
   /* USER CODE BEGIN Init */
 
@@ -199,9 +198,9 @@ int main(void)
 
 
 	Read_Sensors();
+	HAL_Delay(500);
 	Transmit_Data();
-
-	HAL_Delay(1000);
+	HAL_Delay(500);
 
     /* USER CODE END WHILE */
 
