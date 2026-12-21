@@ -38,6 +38,7 @@ The **unoptimized node works end to end and runs from harvested energy**. The ba
 | **Tag `v1-unoptimized`** set on `ab7d791` (the 8 Dec baseline firmware, 9.91 mA) and pushed | ✅ |
 | **Optimization plan: five stacked steps following guide section XII**, one local branch each, every branch built on the previous one, PPK2 run after each: `optimization/1-duty-cycle` (XII.1), `2-stop2` (XII.2), `3-gpio-leakage` (XII.3, incl. SHT LED), `4-ble-beacon` (XII.4), `5-ble-hardware` (XII.5). The branches are local until the team agrees to push | 🔵 |
 | **Step 1 done: 30 s cycle with `HAL_Delay`**: **9.42 mA** vs 9.91 mA unoptimized (−5 %), as the guide predicts, because the CPU stays awake while waiting. The send is one slightly larger BLE connection event (~5 µC). Figures and analysis in [measurements/2026-12-21_optimization_v1/](measurements/2026-12-21_optimization_v1/README.md); nRF Connect on PPK2 power: `Moist=0.00 Temp=22.50 C Hum=26 %` | ✅ |
+| **Step 2 done: STOP2 + RTC wake-up every 30 s** (LSE, counter 29): **9.00 mA** (−4.5 % vs step 1, −9.2 % vs unoptimized). STM32 awake ~1.0 s per cycle (+0.59 mA), 8.98 mA while it sleeps: the remaining floor is the XIAO's BLE connection, the SHT31 LED and the board. Analysis in [measurements/2026-12-21_optimization_v2/](measurements/2026-12-21_optimization_v2/README.md). Flash with connect under reset from now on | ✅ |
 | **SB9 left closed holds the STM32 in reset on external power** (the XIAO still connects but no data arrives). Check SB14 **and** SB9 open before every PPK2 run | ⚠️ |
 | The phone's BLE connection interval changes the average (same firmware: 9.42 mA at ~4.3 ms, 8.36 mA at 30 ms). Compare steps over windows with the same interval | ⚠️ |
 
@@ -232,7 +233,7 @@ Each step has a goal and a **gate**: we only call it finished when the gate is m
 2. **Agree the Scrum roles and hold Sprint Planning for Sprint 2** (section 4).
 3. **Confirm the SHT part**, stop silent failures (K1, K2, K3) and **set the loop to 5 s** (K8), so the baseline matches the guide.
 4. **Freeze and tag `v1-unoptimized`**, then capture the unoptimized evidence: baseline photo, nRF Connect screenshots, PPK2 10 s and 1 s windows at 3.3 V / 100 mA.
-5. **Optimization in five stacked steps** (guide XII, local branches `optimization/1-…` to `5-…`), taking from the course code only the part each step needs. Step 1 ✅ (9.42 mA). Next: **step 2, STOP2 + RTC wake-up every 30 s**. Wire the PPK2 logic port (D0 to PA9, D1 to PB1) to mark send and measurement in the recordings.
+5. **Optimization in five stacked steps** (guide XII, local branches `optimization/1-…` to `5-…`), taking from the course code only the part each step needs. Step 1 ✅ (9.42 mA), step 2 ✅ (9.00 mA). Next: **step 3, all pins to analog before STOP2, SHT31 LED removed**. Wire the PPK2 logic port (D0 to PA9, D1 to PB1) to mark send and measurement in the recordings.
 
 ---
 

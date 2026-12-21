@@ -37,12 +37,13 @@
 /* USER CODE BEGIN PD */
 
 /* Optimization step 1 (duty cycle): one measurement every 30 s instead of ~1.5 s.
- * The time already spent in the cycle is ~1 s (500 ms moisture settle in
- * Read_Sensors + 500 ms between read and transmit), so the idle wait after
- * transmitting is the rest. Still HAL_Delay (active wait); STOP2 is step 2. */
-#define MEASUREMENT_PERIOD_MS  30000U
-#define ACTIVE_WAITS_MS         1000U
-#define IDLE_WAIT_MS           (MEASUREMENT_PERIOD_MS - ACTIVE_WAITS_MS)
+ * Optimization step 2 (STOP2): the idle time is no longer a HAL_Delay. After
+ * transmitting, the MCU enters STOP2 and the RTC wake-up timer (LSE, 1 Hz)
+ * wakes it. The wake-up timer is periodic and runs independently of the CPU,
+ * so the cycle is exactly MEASUREMENT_PERIOD_S as long as the active part
+ * (~1 s) is shorter. The hardware fires every (counter + 1) ticks. */
+#define MEASUREMENT_PERIOD_S   30U
+#define RTC_WAKEUP_COUNTER     (MEASUREMENT_PERIOD_S - 1U)
 
 /* USER CODE END PD */
 
@@ -58,6 +59,8 @@ I2C_HandleTypeDef hi2c1;
 
 UART_HandleTypeDef huart1;
 UART_HandleTypeDef huart2;
+
+RTC_HandleTypeDef hrtc;
 
 /* USER CODE BEGIN PV */
 
@@ -76,10 +79,12 @@ static void MX_USART2_UART_Init(void);
 static void MX_ADC1_Init(void);
 static void MX_I2C1_Init(void);
 static void MX_USART1_UART_Init(void);
+static void MX_RTC_Init(void);
 /* USER CODE BEGIN PFP */
 
 void Read_Sensors(void);
 void Transmit_Data(void);
+void Enter_Stop2(void);
 
 /* USER CODE END PFP */
 
@@ -152,6 +157,28 @@ void Transmit_Data(void)
 
 
 
+/* Optimization step 2: sleep in STOP2 until the RTC wake-up timer fires.
+ * Peripherals and GPIO keep their configuration in STOP2, so only the clock
+ * tree has to be restored after waking. Setting unused pins to analog
+ * before sleeping is step 3. */
+void Enter_Stop2(void)
+{
+    /* Stop the 1 ms SysTick interrupt, otherwise it wakes the CPU at once. */
+    HAL_SuspendTick();
+
+    /* A debug session can leave "debug in STOP" enabled, which keeps the
+     * clocks running in STOP2. Disable it (the debugger loses the target
+     * while it sleeps; flash with "Connect under reset"). */
+    HAL_DBGMCU_DisableDBGStopMode();
+
+    HAL_PWREx_EnterSTOP2Mode(PWR_STOPENTRY_WFI);
+
+    /* Woken by the RTC wake-up interrupt. STOP2 switched the MSI/LSE-based
+     * clock configuration off: restore it, then restart SysTick. */
+    SystemClock_Config();
+    HAL_ResumeTick();
+}
+
 /* USER CODE END 0 */
 
 /**
@@ -186,6 +213,7 @@ int main(void)
   MX_ADC1_Init();
   MX_I2C1_Init();
   MX_USART1_UART_Init();
+  MX_RTC_Init();
   /* USER CODE BEGIN 2 */
 
   if (sht3x_sensor_present(&hi2c1, 0x44))
@@ -209,7 +237,7 @@ int main(void)
 	Read_Sensors();
 	HAL_Delay(500);
 	Transmit_Data();
-	HAL_Delay(IDLE_WAIT_MS);
+	Enter_Stop2();   /* sleeps until the next RTC wake-up (30 s cycle) */
 
     /* USER CODE END WHILE */
 
@@ -423,6 +451,52 @@ static void MX_USART1_UART_Init(void)
 }
 
 /**
+  * @brief RTC Initialization Function
+  * @param None
+  * @retval None
+  */
+static void MX_RTC_Init(void)
+{
+
+  /* USER CODE BEGIN RTC_Init 0 */
+
+  /* USER CODE END RTC_Init 0 */
+
+  /* USER CODE BEGIN RTC_Init 1 */
+
+  /* USER CODE END RTC_Init 1 */
+
+  /** Initialize RTC Only
+  */
+  hrtc.Instance = RTC;
+  hrtc.Init.HourFormat = RTC_HOURFORMAT_24;
+  hrtc.Init.AsynchPrediv = 127;
+  hrtc.Init.SynchPrediv = 255;
+  hrtc.Init.OutPut = RTC_OUTPUT_DISABLE;
+  hrtc.Init.OutPutRemap = RTC_OUTPUT_REMAP_NONE;
+  hrtc.Init.OutPutPolarity = RTC_OUTPUT_POLARITY_HIGH;
+  hrtc.Init.OutPutType = RTC_OUTPUT_TYPE_OPENDRAIN;
+  hrtc.Init.OutPutPullUp = RTC_OUTPUT_PULLUP_NONE;
+  if (HAL_RTC_Init(&hrtc) != HAL_OK)
+  {
+    Error_Handler();
+  }
+
+  /** Enable the WakeUp
+  */
+  /* LSE 32768 Hz / (127+1) / (255+1) = 1 Hz (ck_spre); interrupt every
+   * (RTC_WAKEUP_COUNTER + 1) = 30 s. */
+  if (HAL_RTCEx_SetWakeUpTimer_IT(&hrtc, RTC_WAKEUP_COUNTER, RTC_WAKEUPCLOCK_CK_SPRE_16BITS, 0) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  /* USER CODE BEGIN RTC_Init 2 */
+
+  /* USER CODE END RTC_Init 2 */
+
+}
+
+/**
   * @brief USART2 Initialization Function
   * @param None
   * @retval None
@@ -488,6 +562,12 @@ static void MX_GPIO_Init(void)
 }
 
 /* USER CODE BEGIN 4 */
+
+/* RTC wake-up interrupt: nothing to do, the interrupt itself ends STOP2. */
+void HAL_RTCEx_WakeUpTimerEventCallback(RTC_HandleTypeDef *hrtc)
+{
+  (void)hrtc;
+}
 
 /* USER CODE END 4 */
 
