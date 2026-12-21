@@ -157,12 +157,54 @@ void Transmit_Data(void)
 
 
 
+/* Optimization step 3a: before STOP2, shut the peripherals down and put every
+ * Port A and Port B pin into analog mode (input buffer and output driver off),
+ * so no pin floats or leaks while the MCU sleeps. One exception: PA9
+ * (USART1 TX) is the XIAO's UART RX input. Left floating, it would make the
+ * XIAO's input float instead, which is the same leak on the other side and can
+ * produce false UART bytes. It is held at the UART idle level (high).
+ * PC14/PC15 (LSE crystal for the RTC) are on Port C and are not touched. */
+static void Pins_To_Analog(void)
+{
+    GPIO_InitTypeDef GPIO_InitStruct = {0};
+
+    HAL_UART_DeInit(&huart1);
+    HAL_UART_DeInit(&huart2);
+    HAL_I2C_DeInit(&hi2c1);
+    HAL_ADC_DeInit(&hadc1);
+
+    GPIO_InitStruct.Mode = GPIO_MODE_ANALOG;
+    GPIO_InitStruct.Pull = GPIO_NOPULL;
+    GPIO_InitStruct.Pin = GPIO_PIN_All & ~GPIO_PIN_9;
+    HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
+    GPIO_InitStruct.Pin = GPIO_PIN_All;
+    HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
+
+    HAL_GPIO_WritePin(GPIOA, GPIO_PIN_9, GPIO_PIN_SET);
+    GPIO_InitStruct.Pin = GPIO_PIN_9;
+    GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+    GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+    HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
+}
+
+/* After waking: restore only the pins and peripherals the cycle needs.
+ * The MX_*_Init functions call the MspInit functions, which set the pins
+ * back to their I2C / UART / ADC functions. */
+static void Pins_Restore(void)
+{
+    MX_GPIO_Init();
+    MX_USART2_UART_Init();
+    MX_ADC1_Init();
+    MX_I2C1_Init();
+    MX_USART1_UART_Init();
+}
+
 /* Optimization step 2: sleep in STOP2 until the RTC wake-up timer fires.
- * Peripherals and GPIO keep their configuration in STOP2, so only the clock
- * tree has to be restored after waking. Setting unused pins to analog
- * before sleeping is step 3. */
+ * Step 3a adds Pins_To_Analog() before and Pins_Restore() after. */
 void Enter_Stop2(void)
 {
+    Pins_To_Analog();
+
     /* Stop the 1 ms SysTick interrupt, otherwise it wakes the CPU at once. */
     HAL_SuspendTick();
 
@@ -177,6 +219,8 @@ void Enter_Stop2(void)
      * clock configuration off: restore it, then restart SysTick. */
     SystemClock_Config();
     HAL_ResumeTick();
+
+    Pins_Restore();
 }
 
 /* USER CODE END 0 */

@@ -23,7 +23,7 @@ Figures 1–3 are generated from `step2_stop2_90s.ppk2` (100 kS/s).
 | Supply | PPK2 source meter, 3.3 V, into the Nucleo 3V3 pin |
 | Nucleo | SB14 and SB9 open, USB unplugged |
 | Phone | Connected in nRF Connect, notifications on, data every 30 s |
-| BLE connection interval | ~4.2 ms for the whole recording (no parameter change this time) |
+| BLE connection interval | 30 ms (0.2 ms spike pairs). The ~4.2 ms spike train is a pin leak, see step 3a |
 | Recording | 90 s, 100 kS/s |
 
 ## Results
@@ -34,7 +34,7 @@ Figures 1–3 are generated from `step2_stop2_90s.ppk2` (100 kS/s).
 | Power at 3.3 V | 32.7 mW | 31.1 mW | **29.7 mW** |
 | Change vs previous step | | −0.49 mA (−5 %) | **−0.42 mA (−4.5 %)** |
 | Change vs unoptimized | | −5 % | **−0.91 mA (−9.2 %)** |
-| BLE interval | ~4.2 ms | ~4.3 ms | ~4.2 ms |
+| BLE interval | 30 ms | 30 ms | 30 ms |
 
 Inside one step 2 cycle:
 
@@ -47,7 +47,7 @@ Cycles found in the data:
 
 | Cycle | RTC wake-up | Back in STOP2 | BLE notification |
 |---|---|---|---|
-| 1 | 25.558 s | ~26.57 s | 26.611 s (5.9 µC, peak 29.8 mA; normal event ~3.2 µC) |
+| 1 | 25.558 s | ~26.57 s | 26.611 s (5.9 µC, peak 29.8 mA; other events ~3.2 µC) |
 | 2 | 55.557 s | ~56.57 s | 56.611 s (9.4 µC, peak 30.1 mA) |
 | 3 | 85.558 s | ~86.57 s | 86.612 s (5.3 µC, peak 28.8 mA) |
 
@@ -56,8 +56,8 @@ The wake-ups are 30.000 s apart. The notification appears ~40 ms after the STM32
 ## Interpretation
 
 - **STOP2 works and removes almost all of the STM32's own consumption.** Awake, the STM32 and sensors add ~0.59 mA; averaged over 30 s that is ~0.02 mA. In step 1 the STM32 drew ~0.4–0.5 mA all the time (running at 4 MHz inside `HAL_Delay`), which is the 0.42 mA saved here.
-- **The node now draws ~9 mA while the STM32 sleeps.** That floor is not the STM32: it is the XIAO keeping the BLE connection (an event every ~4.2 ms), the SHT31 breakout's LED, and the Nucleo board. This is why the total saving after two steps is only 9 %.
-- **What comes next:** step 3 (pins to analog, SHT31 LED removed) attacks the remaining static drains on the STM32 side; steps 4 and 5 attack the ~8–9 mA of the XIAO, where most of the energy goes.
+- **The node still draws ~9 mA while the STM32 sleeps.** About 2.8 mA of it is a leak through STM32 pins that keep their configuration in STOP2, seen as a spike train every ~4.2 ms; step 3a removes it by setting the pins to analog. The rest is the XIAO keeping the BLE connection (events every 30 ms), the SHT31 breakout's LED and the board. (First read as a 4.2 ms BLE interval; corrected after step 3a.)
+- **What comes next:** step 3a (pins to analog) removes the pin leak; steps 4 and 5 attack the XIAO's connection, where most of the remaining energy goes.
 - The 500 ms waits in the active window are still `HAL_Delay` (active). They cost ~0.59 mA × 1 s every 30 s ≈ 0.02 mA on average, so they are not worth optimizing before the BLE side.
 
 ## Flashing note
