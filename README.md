@@ -13,7 +13,7 @@ A low-power, solar-powered sensor node that measures **temperature, humidity and
 
 The build guide is [AmbientIoT.pdf](AmbientIoT.pdf). The team follows it as written: **3.3 V everywhere, ST-LINK disconnected through SB14 / SB9**. This README is the team's single source of truth for **what is done, what comes next, and how we work together** (Scrum).
 
-_Last updated: 2026-11-24._
+_Last updated: 2026-12-21._
 
 > **Deadline: Monday 4 January 2027. Deliverable: the project report**, containing the four items in [Report deliverables](#deliverables). The dated plan is in [section 4](#sprint-plan) and [section 6](#6-milestones).
 
@@ -30,6 +30,16 @@ The **unoptimized node works end to end and runs from harvested energy**. The ba
 <a id="latest-session"></a>
 
 ### Latest sessions
+
+**21 Dec 2026**
+
+| Outcome | Status |
+|---|---|
+| **Tag `v1-unoptimized`** set on `ab7d791` (the 8 Dec baseline firmware, 9.91 mA) and pushed | ✅ |
+| **Optimization plan: five stacked steps following guide section XII**, one local branch each, every branch built on the previous one, PPK2 run after each: `optimization/1-duty-cycle` (XII.1), `2-stop2` (XII.2), `3-gpio-leakage` (XII.3, incl. SHT LED), `4-ble-beacon` (XII.4), `5-ble-hardware` (XII.5). The branches are local until the team agrees to push | 🔵 |
+| **Step 1 done: 30 s cycle with `HAL_Delay`**: **9.42 mA** vs 9.91 mA unoptimized (−5 %), as the guide predicts, because the CPU stays awake while waiting. The send is one slightly larger BLE connection event (~5 µC). Figures and analysis in [measurements/2026-12-21_optimization_v1/](measurements/2026-12-21_optimization_v1/README.md); nRF Connect on PPK2 power: `Moist=0.00 Temp=22.50 C Hum=26 %` | ✅ |
+| **SB9 left closed holds the STM32 in reset on external power** (the XIAO still connects but no data arrives). Check SB14 **and** SB9 open before every PPK2 run | ⚠️ |
+| The phone's BLE connection interval changes the average (same firmware: 9.42 mA at ~4.3 ms, 8.36 mA at 30 ms). Compare steps over windows with the same interval | ⚠️ |
 
 **24 Nov 2026**
 
@@ -218,11 +228,11 @@ Each step has a goal and a **gate**: we only call it finished when the gate is m
 
 ### Next steps (in order)
 
-1. **Tag `v1-unoptimized`** on the commit with `c9dbc3c` + the restored `HAL_Init()`; it matches the 8 Dec baseline (9.91 mA, [measurements/2026-12-08_unoptimized_baseline/](measurements/2026-12-08_unoptimized_baseline/README.md)).
+1. ~~**Tag `v1-unoptimized`**~~ Done 21 Dec on `ab7d791`.
 2. **Agree the Scrum roles and hold Sprint Planning for Sprint 2** (section 4).
 3. **Confirm the SHT part**, stop silent failures (K1, K2, K3) and **set the loop to 5 s** (K8), so the baseline matches the guide.
 4. **Freeze and tag `v1-unoptimized`**, then capture the unoptimized evidence: baseline photo, nRF Connect screenshots, PPK2 10 s and 1 s windows at 3.3 V / 100 mA.
-5. **Start optimization from the course code**: flash `AmbientIoT_STM32_optimized/` and `optimized_BLE_burst_beaconing/` unchanged, take a PPK2 run (at least 60 s, two full cycles) and an nRF Connect Scanner screenshot of **EcoNode**. Then apply the fixes one at a time and measure after each (PB-50, PB-51, PB-25).
+5. **Optimization in five stacked steps** (guide XII, local branches `optimization/1-…` to `5-…`), taking from the course code only the part each step needs. Step 1 ✅ (9.42 mA). Next: **step 2, STOP2 + RTC wake-up every 30 s**. Wire the PPK2 logic port (D0 to PA9, D1 to PB1) to mark send and measurement in the recordings.
 
 ---
 

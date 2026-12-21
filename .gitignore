@@ -33,3 +33,6 @@ Thumbs.db
 
 # Raw PPK2 CSV exports are large; commit the gzipped copy (.csv.gz) instead
 measurements/**/*.csv
+
+# Recordings taken with a wrong setup (kept locally, explained in the step README)
+measurements/**/invalid_*

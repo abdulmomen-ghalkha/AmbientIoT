@@ -36,6 +36,14 @@
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
 
+/* Optimization step 1 (duty cycle): one measurement every 30 s instead of ~1.5 s.
+ * The time already spent in the cycle is ~1 s (500 ms moisture settle in
+ * Read_Sensors + 500 ms between read and transmit), so the idle wait after
+ * transmitting is the rest. Still HAL_Delay (active wait); STOP2 is step 2. */
+#define MEASUREMENT_PERIOD_MS  30000U
+#define ACTIVE_WAITS_MS         1000U
+#define IDLE_WAIT_MS           (MEASUREMENT_PERIOD_MS - ACTIVE_WAITS_MS)
+
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -201,7 +209,7 @@ int main(void)
 	Read_Sensors();
 	HAL_Delay(500);
 	Transmit_Data();
-	HAL_Delay(500);
+	HAL_Delay(IDLE_WAIT_MS);
 
     /* USER CODE END WHILE */
 
