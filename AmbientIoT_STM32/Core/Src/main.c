@@ -127,11 +127,14 @@ void Transmit_Data(void)
 
 
 
+    /* Optimization step 4: the XIAO is a beacon and packs the values into
+     * Manufacturer Specific Data, so send the compact course format
+     * "T,H,ADC": temperature in C, humidity in %RH, raw 12-bit moisture ADC. */
     sprintf(buffer,
-    		"Moist=%.2f Temp=%.2f C Hum=%lu %%\r\n",
-			moisture,
+    		"%.2f,%lu,%u",
 			temperature / 100.0f,
-			humidity);
+			humidity,
+			moisture_adc);
 
     HAL_UART_Transmit(
     		&huart1,
