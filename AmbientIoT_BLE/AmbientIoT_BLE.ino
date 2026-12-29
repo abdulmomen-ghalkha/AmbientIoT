@@ -1,122 +1,129 @@
-// AmbientIoT XIAO nRF52840 firmware, optimized step by step (guide section XII).
+// Optimization step 4 (guide XII.4): connectionless burst beacon.
 //
-// Step 4 (XII.4): connectionless burst beaconing instead of a connected
-// BLE UART link. The STM32 sends one frame every 30 s:
-//     STX "T,H,ADC" ETX      e.g. "\x02" "23.92,26,0" "\x03"
-// The XIAO packs the values into Manufacturer Specific Data, advertises
-// non-connectable every 100 ms for 2 s, and then the radio is off until the
-// next frame. A phone reads the data with a scanner, without connecting.
+// Derived from the step 5 sketch (interrupt_test_optimized.ino) so that the
+// two differ ONLY in the step 5 (XII.5) items:
 //
-// Deliberately NOT changed yet (step 5, XII.5), so each step is measured on
-// its own: Serial1 stays open and is polled (no 0xFF wake-up interrupt),
-// TX power +4 dBm as in the unoptimized sketch, DC-DC off, LEDs at defaults.
+//   step 4 (this file)                     step 5
+//   Serial1 always on, polled in loop()    UART off, sleep until 0xFF wake byte
+//   TX power +4 dBm (unoptimized value)    -4 dBm
+//   DC-DC off                              DC-DC on (after Bluefruit.begin())
+//   only the blue status LED off           red, green and blue LEDs off
 //
-// Manufacturer data, little-endian (same contract as the course sketch):
-//   bytes 0-1  0xFFFF  company ID reserved for testing
-//   bytes 2-3  int16   temperature x 100   (2392 = 23.92 C)
-//   bytes 4-5  uint16  humidity x 100      (2600 = 26.00 %RH)
-//   bytes 6-7  uint16  soil moisture, raw 12-bit ADC value
+// Everything else is identical: name, parsing, packet, 2 s burst.
+// The STM32 sends STX "T,H,ADC" ETX every 30 s, without a 0xFF wake byte.
+//
+// The blue status LED is switched off here too: the Seeed variant declares
+// the active-low LEDs as active-high, so the library would leave it lit
+// after every burst (~0.39 mA) and distort the step 4 result.
 
 #include <bluefruit.h>
 
-static const uint8_t  BURST_S          = 2;    // advertise for 2 s per frame
-static const uint16_t ADV_INTERVAL_625 = 160;  // 160 x 0.625 ms = 100 ms
+#define DEBUG 0        // 1 = print messages, 0 = no Serial (for measuring)
 
-char    rx_buffer[32];
-uint8_t rx_index  = 0;
-bool    receiving = false;
+#if DEBUG
+  #define LOG(x) Serial.println(x)
+#else
+  #define LOG(x)
+#endif
 
+// company ID, temperature, humidity, soil ADC (2 bytes each)
 uint8_t mfg_data[8] = {0xFF, 0xFF, 0, 0, 0, 0, 0, 0};
 
-// Parse "T,H,ADC" into mfg_data. Returns false if the frame is malformed.
-static bool parse_frame(char *s)
-{
-  char *t_str = strtok(s, ",");
-  char *h_str = strtok(NULL, ",");
-  char *a_str = strtok(NULL, ",");
-  if (t_str == NULL || h_str == NULL || a_str == NULL) return false;
+// Reads one message. Returns true only if STX and ETX both arrived.
+bool readMessage(char *buf, size_t size) {
+    size_t n = 0;
+    bool started = false;
+    unsigned long startTime = millis();
 
-  int16_t  t = (int16_t)lroundf(atof(t_str) * 100.0f);
-  uint16_t h = (uint16_t)lroundf(atof(h_str) * 100.0f);
-  uint16_t a = (uint16_t)atoi(a_str);
+    while (millis() - startTime < 200) {
+        if (Serial1.available() > 0) {
+            char c = Serial1.read();
 
-  mfg_data[2] = t & 0xFF;  mfg_data[3] = (t >> 8) & 0xFF;
-  mfg_data[4] = h & 0xFF;  mfg_data[5] = (h >> 8) & 0xFF;
-  mfg_data[6] = a & 0xFF;  mfg_data[7] = (a >> 8) & 0xFF;
-  return true;
+            if (c == 0x02) {                  // STX: start a new message
+                n = 0;
+                started = true;
+            }
+            else if (started && c == 0x03) {  // ETX: message complete
+                buf[n] = '\0';
+                return true;
+            }
+            else if (started && n < size - 1) {
+                buf[n++] = c;
+            }
+        }
+    }
+    return false;
 }
 
-// Put the new data in the advertising packet and advertise for BURST_S.
-// Bluefruit stops advertising by itself when the timeout expires (fast-phase
-// timeout set to the same value in setup()), which switches the radio off
-// until the next frame.
-static void start_burst(void)
-{
-  Bluefruit.Advertising.stop();
-  Bluefruit.Advertising.clearData();
-  Bluefruit.Advertising.addFlags(BLE_GAP_ADV_FLAGS_LE_ONLY_GENERAL_DISC_MODE);
-  Bluefruit.Advertising.addData(BLE_GAP_AD_TYPE_MANUFACTURER_SPECIFIC_DATA,
-                                mfg_data, sizeof(mfg_data));
-  Bluefruit.Advertising.addName();   // "IoT_Node", so the scanner shows a name
-  Bluefruit.Advertising.start(BURST_S);
+void updatePacket() {
+    Bluefruit.Advertising.clearData();
+    Bluefruit.Advertising.addFlags(BLE_GAP_ADV_FLAGS_LE_ONLY_GENERAL_DISC_MODE);
+    Bluefruit.Advertising.addData(BLE_GAP_AD_TYPE_MANUFACTURER_SPECIFIC_DATA, mfg_data, sizeof(mfg_data));
+    Bluefruit.Advertising.addName();
 }
 
-void setup()
-{
-  Serial.begin(115200);    // USB debug output (only seen when USB is connected)
-  Serial1.begin(115200);   // UART from the STM32
+void setup() {
+#if DEBUG
+    Serial.begin(115200);
+#endif
 
-  // The library's blue "connection LED" must not run here. The XIAO's LEDs
-  // are active-low, but the Seeed variant declares LED_STATE_ON = 1, so
-  // after each burst the library "switches it off" by driving it LOW, which
-  // lights it until the next burst (~0.3-0.4 mA). In the unoptimized sketch
-  // the same inversion kept it dark while connected, so disabling it keeps
-  // the steps comparable. The other LEDs are handled in step 5.
-  Bluefruit.autoConnLed(false);
-  pinMode(LED_BLUE, OUTPUT);
-  digitalWrite(LED_BLUE, HIGH);   // HIGH = off on the XIAO
+    // Step 4: UART always on, as in the unoptimized sketch (step 5: off between frames)
+    Serial1.begin(115200);
 
-  Bluefruit.begin();
-  Bluefruit.setTxPower(4); // unchanged from the unoptimized sketch (step 5: -4 dBm)
-  Bluefruit.setName("IoT_Node");
+    // Only the blue status LED off (see header); red/green are step 5
+    pinMode(LED_BLUE, OUTPUT);
+    digitalWrite(LED_BLUE, HIGH);            // HIGH = off on this board
 
-  // Broadcast only: nobody can connect, no scan response.
-  Bluefruit.Advertising.setType(BLE_GAP_ADV_TYPE_NONCONNECTABLE_NONSCANNABLE_UNDIRECTED);
-  Bluefruit.Advertising.setInterval(ADV_INTERVAL_625, ADV_INTERVAL_625);
-  // Bluefruit advertises in a "fast" phase first, whose own timeout defaults
-  // to 30 s, and only applies start(timeout) after it. Without this line a
-  // 2 s burst lasts 30 s, i.e. the beacon never stops with a 30 s cycle.
-  Bluefruit.Advertising.setFastTimeout(BURST_S);
-  Bluefruit.Advertising.restartOnDisconnect(false);
-  // No advertising until the first frame arrives.
+    Bluefruit.autoConnLed(false);
+    Bluefruit.begin();
+    // Step 4: no DC-DC (step 5 enables it here, after begin())
+    Bluefruit.setTxPower(4);                 // step 4: +4 dBm as unoptimized (step 5: -4)
+    Bluefruit.setName("EcoNode");
+    Bluefruit.Advertising.setType(BLE_GAP_ADV_TYPE_NONCONNECTABLE_NONSCANNABLE_UNDIRECTED);
+    Bluefruit.Advertising.setInterval(160, 160);
 }
 
-void loop()
-{
-  while (Serial1.available())
-  {
-    char c = (char)Serial1.read();
+void loop() {
+    // 1. Wait for data by polling the UART (step 5 replaces this with
+    //    sleeping until the STM32's 0xFF wake byte)
+    if (Serial1.available() == 0) {
+        return;
+    }
 
-    if (c == 0x02)                       // STX: start of a frame
-    {
-      rx_index  = 0;
-      receiving = true;
+    // 2. Read the message
+    char message[32];
+    bool complete = readMessage(message, sizeof(message));
+
+    if (!complete) {
+        LOG("No complete message");
+        return;                               // keep polling
     }
-    else if (c == 0x03)                  // ETX: frame complete
-    {
-      if (receiving)
-      {
-        rx_buffer[rx_index] = '\0';
-        Serial.print("Frame: ");
-        Serial.println(rx_buffer);
-        if (parse_frame(rx_buffer)) start_burst();
-      }
-      receiving = false;
-    }
-    else if (receiving)
-    {
-      if (rx_index < sizeof(rx_buffer) - 1) rx_buffer[rx_index++] = c;
-      else receiving = false;            // too long: drop the frame
-    }
-  }
+    LOG(message);
+
+    // 3. Split "23.50,45,1234" into three numbers
+    char *part = strtok(message, ",");
+    if (part == NULL) return;
+    float temperature = atof(part);
+
+    part = strtok(NULL, ",");
+    if (part == NULL) return;
+    float humidity = atof(part);
+
+    part = strtok(NULL, ",");
+    if (part == NULL) return;
+    int soil = atoi(part);
+
+    // 4. Pack them into bytes, low byte first
+    int16_t  t = lroundf(temperature * 100);
+    uint16_t h = lroundf(humidity * 100);
+    uint16_t s = soil;
+    memcpy(&mfg_data[2], &t, 2);
+    memcpy(&mfg_data[4], &h, 2);
+    memcpy(&mfg_data[6], &s, 2);
+
+    // 5. Broadcast for 2 seconds
+    updatePacket();
+    Bluefruit.Advertising.start(0);
+    delay(2000);
+    Bluefruit.Advertising.stop();
 }
