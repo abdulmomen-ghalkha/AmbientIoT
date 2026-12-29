@@ -103,7 +103,9 @@ void Read_Sensors(void)
     HAL_GPIO_WritePin(GPIOB,
     		GPIO_PIN_1, GPIO_PIN_SET);
 
-    HAL_Delay(500);
+    /* Optimization step 6: moisture sensor settling 500 ms -> 10 ms,
+     * the value used in the course code. */
+    HAL_Delay(10);
 
     HAL_ADC_Start(&hadc1);
 
@@ -172,7 +174,12 @@ static void Pins_To_Analog(void)
     GPIO_InitTypeDef GPIO_InitStruct = {0};
 
     HAL_UART_DeInit(&huart1);
-    HAL_UART_DeInit(&huart2);
+    /* Step 6: USART2 is set up only at boot (see Pins_Restore), so it is
+     * de-initialised only once, before the first sleep. */
+    if (huart2.gState != HAL_UART_STATE_RESET)
+    {
+        HAL_UART_DeInit(&huart2);
+    }
     HAL_I2C_DeInit(&hi2c1);
     HAL_ADC_DeInit(&hadc1);
 
@@ -192,11 +199,14 @@ static void Pins_To_Analog(void)
 
 /* After waking: restore only the pins and peripherals the cycle needs.
  * The MX_*_Init functions call the MspInit functions, which set the pins
- * back to their I2C / UART / ADC functions. */
+ * back to their I2C / UART / ADC functions.
+ * Step 6: USART2 (ST-LINK virtual COM port, PA2/PA15) is NOT restored. It is
+ * only used for debug printf, which is not retargeted, and with the ST-LINK
+ * unpowered a driven PA2 leaks into it (~3 mA spike train while awake).
+ * PA2/PA15 stay analog after the first sleep. */
 static void Pins_Restore(void)
 {
     MX_GPIO_Init();
-    MX_USART2_UART_Init();
     MX_ADC1_Init();
     MX_I2C1_Init();
     MX_USART1_UART_Init();
@@ -282,7 +292,8 @@ int main(void)
 
 
 	Read_Sensors();
-	HAL_Delay(500);
+	/* Optimization step 6: the 500 ms wait between reading and sending
+	 * (added in c9dbc3c, no function) is removed. */
     uint8_t wake = 0xFF;
 
     HAL_UART_Transmit(&huart1, &wake, 1, HAL_MAX_DELAY);
