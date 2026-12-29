@@ -283,6 +283,11 @@ int main(void)
 
 	Read_Sensors();
 	HAL_Delay(500);
+    uint8_t wake = 0xFF;
+
+    HAL_UART_Transmit(&huart1, &wake, 1, HAL_MAX_DELAY);
+    HAL_Delay(10);
+
 	Transmit_Data();
 	Enter_Stop2();   /* sleeps until the next RTC wake-up (30 s cycle) */
 
