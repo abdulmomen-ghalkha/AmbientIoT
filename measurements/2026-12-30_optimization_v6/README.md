@@ -19,6 +19,7 @@ Not part of the guide; added after step 5 showed that the STM32 awake window had
 | [ppk2-app_1s_window_burst.png](ppk2-app_1s_window_burst.png) | PPK2 app, 1 s window inside the burst, 198 µA: advertising events of ~10 mA every ~105 ms |
 | [ppk2-app_1s_window_idle.png](ppk2-app_1s_window_idle.png) | PPK2 app, 1 s idle window, 130 µA: base ~120 µA with the small spike train every ~4.4 ms |
 | [nrf_Connect_EcoNode.jpeg](nrf_Connect_EcoNode.jpeg) | nRF Connect Scanner during this run: EcoNode, not connectable, packets in groups ~30 s apart, manufacturer data `FFFF 5C08 8C0A 0000` = 21.40 °C, 27.00 %RH, ADC 0 |
+| [2026-12-30_ppk2-profiling-setup_optimized.jpeg](2026-12-30_ppk2-profiling-setup_optimized.jpeg) | Photo of the optimized setup during this run: breadboard with Nucleo L412KB, SHT31, XIAO and soil sensor, powered through the PPK2 (source meter, 3.3 V), USB unplugged |
 
 ## Conditions
 
@@ -77,3 +78,4 @@ The 45 ms active window (figure 2):
 | `figures/` | Report figures 1–4 |
 | `ppk2-app_*.png` | PPK2 app screenshots |
 | `nrf_Connect_EcoNode.jpeg` | nRF Connect Scanner screenshot |
+| `2026-12-30_ppk2-profiling-setup_optimized.jpeg` | Setup photo |
