@@ -16,12 +16,13 @@ Guide section XII.5, on top of steps 1–4. Branch `optimization/5-ble-hardware`
 | [fig3_step5_vs_previous.png](figures/fig3_step5_vs_previous.png) | Average current: 9.91 → 9.42 → 9.00 → 6.53 → 6.36 → 0.266 mA |
 | [fig4_step5_charge_per_cycle.png](figures/fig4_step5_charge_per_cycle.png) | Charge per 30 s cycle: the STM32 awake window is now the largest part |
 | [ppk2-app_10s_window_wakeup.png](ppk2-app_10s_window_wakeup.png) | PPK2 app, 10 s window with one wake-up and burst, 537 µA |
+| [ppk2-app_10s_window_idle.png](ppk2-app_10s_window_idle.png) | PPK2 app, 10 s idle window between wake-ups, 129.82 µA: base ~115 µA with the small spike train up to ~200 µA |
 | [ppk2-app_1s_window_wakeup.png](ppk2-app_1s_window_wakeup.png) | PPK2 app, 1 s window across the start of a wake-up, 2.59 mA |
 | [ppk2-app_1s_window_stm32-awake.png](ppk2-app_1s_window_stm32-awake.png) | PPK2 app, 1 s window inside the STM32 awake window, 3.87 mA: the pin-leak spikes to ~24 mA every 4.25 ms |
 | [ppk2-app_1s_window_burst.png](ppk2-app_1s_window_burst.png) | PPK2 app, 1 s window inside the burst, 198 µA: advertising events of ~10 mA every ~104 ms |
 | [nrf_Connect_EcoNode.jpeg](nrf_Connect_EcoNode.jpeg) | nRF Connect Scanner during this run: EcoNode, not connectable, packets in groups ~30 s apart, manufacturer data `FFFF 5008 8C0A 0000` = 21.28 °C, 27.00 %RH, ADC 0. RSSI −76 dBm (step 4: −65 dBm at +4 dBm) |
 
-No 1 s idle screenshot was taken for this run; the merged step 4+5 run of 28 Dec (same firmware, not committed) showed 132 µA, in line with the 130 µA measured here.
+No 1 s idle screenshot was taken for this run; the 10 s idle window above shows the same floor, and the merged step 4+5 run of 28 Dec (same firmware, not committed) showed 132 µA in a 1 s idle window.
 
 ## Conditions
 
